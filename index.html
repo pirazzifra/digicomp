@@ -55,6 +55,9 @@ h1{margin:0;font:14px Silkscreen,monospace;white-space:nowrap}
 canvas{display:block}
 #mineScr{max-height:300px;overflow-y:auto}
 .head{position:absolute;top:0;bottom:0;width:22px;background:rgba(255,255,255,.16);border-left:2px solid #fff;pointer-events:none;display:none}
+.dst{min-height:34px;padding:0 8px;font-size:10px;background:#000;border:2px solid var(--c,#555);color:var(--c,#fff)}
+.dst.off{opacity:.45}
+#dTr button{min-height:40px;padding:0}
 #msg{color:var(--mu);min-height:20px}
 #hint{color:#8a8a8a;font-size:16px;text-align:center;border:1px dashed #444;padding:6px}
 /* tastiera a scorrimento: 81 tasti, Do1 - La7 */
@@ -113,6 +116,7 @@ canvas{display:block}
  <div id="bar2"><button id="trav">VIAGGIO</button><button id="libB">LIBRERIA</button><select id="key" aria-label="Tonalità"></select></div>
  <div id="left">
   <div id="wheelBox"><svg id="wheel" viewBox="0 0 300 300" role="img" aria-label="Ruota degli accordi"></svg></div>
+  <div class="row"><span class="lbl">La ruota suona su</span><button class="dst" data-l="r"></button></div>
   <div class="cnt"><span class="lbl">Note</span><button id="kM" aria-label="Meno note">&#8722;</button><b id="kN">3</b><button id="kP" aria-label="Più note">+</button><span class="lbl" id="kL"></span></div>
   <div class="lbl">Potrebbe seguire</div>
   <div id="sug"></div>
@@ -131,11 +135,11 @@ canvas{display:block}
    <div id="lane"></div>
   </div>
   <div class="roll">
-   <div class="rh"><b style="color:var(--lime)">CATENA</b><select id="sndC" aria-label="Suono catena"></select><button id="soloC" class="ln">&#9654; SOLO</button><button id="muteC" class="ln">MUTO</button></div>
+   <div class="rh"><b style="color:var(--lime)">CATENA</b><button class="dst" data-l="c"></button><select id="sndC" aria-label="Suono catena"></select><button id="soloC" class="ln">&#9654; SOLO</button><button id="muteC" class="ln">MUTO</button></div>
    <div class="scr" id="chainScr"><canvas id="cvC"></canvas><div class="head" id="hdC"></div></div>
   </div>
   <div class="roll">
-   <div class="rh"><b style="color:#c06cff">IL MIO</b><select id="sndM" aria-label="Suono il mio"></select><button id="soloM" class="ln">&#9654; SOLO</button><button id="muteM" class="ln">MUTO</button></div>
+   <div class="rh"><b style="color:#c06cff">IL MIO</b><button class="dst" data-l="m"></button><select id="sndM" aria-label="Suono il mio"></select><button id="soloM" class="ln">&#9654; SOLO</button><button id="muteM" class="ln">MUTO</button></div>
    <div class="row"><span class="lbl">nota</span><span class="chips" id="nl"></span><button id="clrM" class="ln">SVUOTA</button></div>
    <div class="scr" id="mineScr"><canvas id="cvM"></canvas><div class="head" id="hdM"></div></div>
   </div>
@@ -173,11 +177,18 @@ canvas{display:block}
  <div id="libB2" style="display:grid;gap:5px"></div>
 </div>
 
+<div class="sheet" id="dstS" hidden>
+ <div class="row"><b id="dstT" style="font:13px Silkscreen,monospace;flex:1"></b><button id="dstX" class="on">FATTO</button></div>
+ <div class="row"><button id="dTk" style="flex:1">DIGITAKT</button><button id="dTn" style="flex:1">DIGITONE</button></div>
+ <div id="dTr" style="display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px"></div>
+ <div class="lbl" id="dstN"></div>
+</div>
 <div class="sheet" id="midiS" hidden>
  <b style="font:13px Silkscreen,monospace">MACCHINE</b>
  <div class="lbl">Collega Takt e Tone al Pixel (con l'hub per tutte e due). Le note escono sulla porta e sul canale scelti. Per scriverle sulla macchina, mettila in registrazione e premi play qui.</div>
- <div class="lbl">Catena</div><div class="row"><select id="pC"></select><select id="cC"></select></div>
- <div class="lbl">Il mio e la tastiera</div><div class="row"><select id="pM"></select><select id="cM"></select></div>
+ <div class="lbl" style="color:var(--takt)">Porta del Digitakt</div><div class="row"><select id="pTk" style="flex:1"></select></div>
+ <div class="lbl" style="color:var(--tone)">Porta del Digitone</div><div class="row"><select id="pTn" style="flex:1"></select></div>
+ <div class="lbl">La traccia si sceglie sotto la ruota e in ogni piano roll. Canale = numero della traccia (come di fabbrica: traccia 1 = canale 1).</div>
  <div class="row"><button id="mTest" class="ln">PROVA UNA NOTA</button><button id="mOk" class="on" style="flex:1">FATTO</button></div>
  <div id="mSt" class="lbl"></div>
 </div>
@@ -213,7 +224,7 @@ const RATES=[['8vi',2],['16mi',1],['16T',2/3],['32mi',.5]],FIGS=[['SU','su'],['G
 const NL=[['1/16',1],['1/8',2],['1/4',4],['1/2',8],['1',16]];
 const DRN=['BD','SD','RIM','CP','CH','OH','TOM'];
 const DEF={key:{pc:0,m:'min'},bpm:110,chain:[{r:0,t:'min',d:8},{r:8,t:'maj',d:4},{r:3,t:'maj',d:4},{r:10,t:'maj',d:8}],mine:[],
-  arp:{on:false,f:'su',r:1,o:1,g:.6,L:[1,1,1,1,1,1,1,1]},snd:{c:1,m:7},mute:{c:false,m:false},prio:'m',out:'tel',midi:{pc:'',cc:1,pm:'',cm:2},nl:2,
+  arp:{on:false,f:'su',r:1,o:1,g:.6,L:[1,1,1,1,1,1,1,1]},snd:{c:1,m:7},mute:{c:false,m:false},prio:'m',out:'tel',port:{takt:'',tone:''},dest:{r:{mc:'tone',tr:1},c:{mc:'tone',tr:1},m:{mc:'takt',tr:1}},nl:2,
   lib:{ch:[],ck:[]},rec:[],pk:3,
   dr:{on:false,kit:'808',sw:50,mute:false,p:[[100,0,0,0,0,0,70,0,100,0,0,60,0,0,0,0],[0,0,0,0,100,0,0,0,0,0,0,0,100,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[80,0,50,0,80,0,50,0,80,0,50,0,80,0,50,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]]}};
 let S;try{const L=JSON.parse(localStorage.getItem('digicomp1')||'{}');S=structuredClone(DEF);for(const k in L)S[k]=(DEF[k]&&typeof DEF[k]==='object'&&!Array.isArray(DEF[k]))?Object.assign(structuredClone(DEF[k]),L[k]):L[k]}catch(e){S=structuredClone(DEF)}
@@ -257,18 +268,17 @@ let MA=null;
 async function midiInit(){if(MA)return MA;if(!navigator.requestMIDIAccess){say('Questo browser non ha il MIDI: usa Chrome');return null}try{MA=await navigator.requestMIDIAccess();MA.onstatechange=midiList}catch(e){say('MIDI non concesso');return null}midiList();return MA}
 function outs(){return MA?[...MA.outputs.values()]:[]}
 function midiList(){const O=outs(),opt=O.map(o=>`<option value="${esc(o.id)}">${esc(o.name)}</option>`).join('')||'<option value="">nessuna macchina</option>';
- ['pC','pM'].forEach(id=>{const k=id==='pC'?'pc':'pm';$(id).innerHTML=opt;if(S.midi[k]&&O.some(o=>o.id===S.midi[k]))$(id).value=S.midi[k];else{const want=id==='pC'?/tone/i:/takt/i,o=O.find(o=>want.test(o.name))||O[0];if(o){$(id).value=o.id;S.midi[k]=o.id}}});
- $('mSt').textContent=O.length?O.length+' porte MIDI trovate.':'Nessuna macchina collegata: controlla il cavo e l\'hub.'}
-const chOpt=Array.from({length:16},(_,i)=>`<option value="${i+1}">canale ${i+1}</option>`).join('');$('cC').innerHTML=chOpt;$('cM').innerHTML=chOpt;
-function mOut(layer){if(!MA)return null;const o=MA.outputs.get(layer==='c'?S.midi.pc:S.midi.pm);return o?[o,(layer==='c'?S.midi.cc:S.midi.cm)-1]:null}
+ [['pTk','takt',/takt/i],['pTn','tone',/tone/i]].forEach(([id,k,re])=>{$(id).innerHTML=opt;if(S.port[k]&&O.some(o=>o.id===S.port[k]))$(id).value=S.port[k];else{const o=O.find(o=>re.test(o.name));if(o){$(id).value=o.id;S.port[k]=o.id}}});
+ $('mSt').textContent=O.length?O.length+' porte MIDI trovate.':'Nessuna macchina collegata: controlla il cavo e l\'hub.';save()}
+function mOut(layer){if(!MA)return null;const d=S.dest[layer==='m'?'m':layer==='r'?'r':'c'],o=MA.outputs.get(S.port[d.mc]);return o?[o,d.tr-1]:null}
 function midiNote(layer,m,t,dur,vel){const x=mOut(layer);if(!x)return;const [o,ch]=x;const pn=performance.now()+(t-ac.currentTime)*1000;try{o.send([0x90|ch,m,Math.max(1,Math.round(vel*110))],pn);o.send([0x80|ch,m,0],pn+Math.max(10,dur*1000-4))}catch(e){}}
 function midiPanic(){outs().forEach(o=>{for(let c=0;c<16;c++){try{o.send([0xB0|c,123,0])}catch(e){}}})}
 /* ---------- quello che suona: per la tastiera in basso ---------- */
 let LIT=[];
 function lit(layer,ms,t,dur){LIT.push({layer,ms,t0:t,t1:t+dur});if(LIT.length>200)LIT.splice(0,100)}
 /* ---------- un suono: telefono o macchine ---------- */
-function note(layer,m,t,dur,vel){lit(layer,[m],t,dur);if(S.out==='mac'){midiNote(layer,m,t,dur,vel);return}cutAll(t);return synth(SOUNDS[layer==='c'?S.snd.c:S.snd.m],m,t,dur,vel)}
-function chord(layer,ms,t,dur,vel){lit(layer,ms,t,dur);if(S.out==='mac'){ms.forEach(m=>midiNote(layer,m,t,dur,vel*.85));return}cutAll(t);const P=SOUNDS[layer==='c'?S.snd.c:S.snd.m];ms.forEach(m=>synth(P,m,t,dur,vel*.7))}
+function note(layer,m,t,dur,vel){lit(layer,[m],t,dur);if(S.out==='mac'){midiNote(layer,m,t,dur,vel);return}cutAll(t);return synth(SOUNDS[layer==='m'?S.snd.m:S.snd.c],m,t,dur,vel)}
+function chord(layer,ms,t,dur,vel){lit(layer,ms,t,dur);if(S.out==='mac'){ms.forEach(m=>midiNote(layer,m,t,dur,vel*.85));return}cutAll(t);const P=SOUNDS[layer==='m'?S.snd.m:S.snd.c];ms.forEach(m=>synth(P,m,t,dur,vel*.7))}
 /* ---------- drums 808 / 909 nel telefono ---------- */
 function nz(t,dur,type,f,q,gain,dec){const s=ac.createBufferSource();s.buffer=noiseBuf;const fl=ac.createBiquadFilter();fl.type=type;fl.frequency.value=f;fl.Q.value=q;const g=ac.createGain();g.gain.setValueAtTime(gain,t);g.gain.exponentialRampToValueAtTime(.0005,t+dec);s.connect(fl);fl.connect(g);g.connect(master);s.start(t);s.stop(t+dec+.02);return g}
 function tone(t,f1,f2,pd,dec,gain,type='sine'){const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f1,t);o.frequency.exponentialRampToValueAtTime(f2,t+pd);g.gain.setValueAtTime(gain,t);g.gain.exponentialRampToValueAtTime(.0005,t+dec);o.connect(g);g.connect(master);o.start(t);o.stop(t+dec+.02)}
@@ -330,7 +340,7 @@ function ui(){if(ac&&playing){const now=ac.currentTime;while(UIQ.length&&UIQ[0].
 /* ---------- anteprima: ferma tutto quello che suona ---------- */
 function preview(c,mode){audio();ac.resume();if(playing)return;const t=ac.currentTime+.02,ns=chNotes(c);if(!ns.length)return;cutAll(t);
  const arp=mode?mode==='arp':S.arp.on;if(!c.e)pushRecent(c);
- if(arp){const seg={c,a:0,l:8};arpTicks(seg).forEach(k=>{const tt=t+k.x*stepD();k.ms.length>1?chord('c',k.ms,tt,k.l*stepD(),.8):note('c',k.ms[0],tt,k.l*stepD(),.85)})}else chord('c',ns,t,1.2,.8)}
+ if(arp){const seg={c,a:0,l:8};arpTicks(seg).forEach(k=>{const tt=t+k.x*stepD();k.ms.length>1?chord('r',k.ms,tt,k.l*stepD(),.8):note('r',k.ms[0],tt,k.l*stepD(),.85)})}else chord('r',ns,t,1.2,.8)}
 function previewNote(m){audio();ac.resume();if(playing)return;note('m',m,ac.currentTime+.02,.5,.9)}
 /* ---------- ultimi suonati ---------- */
 function pushRecent(c){const k=JSON.stringify({r:c.r,t:c.t,k:c.k||0,n:c.n||0});S.rec=S.rec.filter(x=>JSON.stringify({r:x.r,t:x.t,k:x.k||0,n:x.n||0})!==k);S.rec.unshift({r:c.r,t:c.t,k:c.k,n:c.n});S.rec=S.rec.slice(0,12);save();drawRecent()}
@@ -400,7 +410,7 @@ const held={};
 const kbDock=makeKB($('kbDock'),{h:70,onDown:m=>{audio();ac.resume();const t=ac.currentTime+.01;lit('m',[m],t,30);if(S.out==='mac'){const x=mOut('m');if(x){x[0].send([0x90|x[1],m,100]);held[m]={midi:x}}}else{cutAll(t);held[m]={v:synth(SOUNDS[S.snd.m],m,t,30,.9)}}},
  onUp:m=>{const h=held[m];if(!h)return;delete held[m];LIT=LIT.filter(x=>!(x.layer==='m'&&x.t1-x.t0===30&&x.ms[0]===m));if(h.v)h.v.stop(ac.currentTime);if(h.midi)h.midi[0].send([0x80|h.midi[1],m,0])}});
 let litSig='';
-function paintLit(){const now=ac?ac.currentTime:0,mk={},cN=new Set(),mN=new Set();LIT.forEach(x=>{if(now>=x.t0&&now<x.t1)x.ms.forEach(m=>{if(x.layer==='c')cN.add(m);else mN.add(m)})});
+function paintLit(){const now=ac?ac.currentTime:0,mk={},cN=new Set(),mN=new Set();LIT.forEach(x=>{if(now>=x.t0&&now<x.t1)x.ms.forEach(m=>{if(x.layer==='m')mN.add(m);else cN.add(m)})});
  cN.forEach(m=>mk[m]='c');mN.forEach(m=>mk[m]=mk[m]?'cm':'m');const sig=JSON.stringify(mk);if(sig===litSig)return;litSig=sig;kbDock.paint(mk);
  const seg=playing&&curPos>=0?segs.find(s=>curPos>=s.a&&curPos<s.a+s.l):null;
  $('nowC').innerHTML=cN.size?`<b style="color:${col([...cN][0]%12)}">&#9632;</b> catena: ${seg?esc(chName(seg.c))+' &#183; ':''}${[...cN].sort((a,b)=>a-b).map(nm).join(' ')}`:'<span style="color:#555">&#9632;</span> catena: —';
@@ -444,7 +454,7 @@ function drawLib(){$('libT').innerHTML=[['CATENE','ch'],['ACCORDI','ck'],['ULTIM
   const L=libTab==='ck'?S.lib.ck:S.rec;
   if(a==='pv'){b.onclick=()=>{pick=cp(L[i]);drawWheel();drawK();preview(L[i])};if(libTab==='ck'){let t;b.onpointerdown=()=>{t=setTimeout(()=>{S.lib.ck.splice(i,1);save();drawLib();say('Accordo eliminato dalla libreria')},700)};b.onpointerup=b.onpointerleave=()=>clearTimeout(t)}}
   if(a==='ad')b.onclick=()=>edit(()=>{S.chain.push(cp(L[i]))},'Aggiunto '+chName(L[i]))})}
-function playList(list){audio();ac.resume();if(playing)stop();let t=ac.currentTime+.05;cutAll(t);list.forEach(c=>{const d=c.d*4*stepD();const ns=chNotes(c);if(ns.length)chord('c',ns,t,d-.01,.8);t+=d})}
+function playList(list){audio();ac.resume();if(playing)stop();let t=ac.currentTime+.05;cutAll(t);list.forEach(c=>{const d=c.d*4*stepD();const ns=chNotes(c);if(ns.length)chord('r',ns,t,d-.01,.8);t+=d})}
 $('libB').onclick=openLib;$('libX').onclick=()=>{$('lib').hidden=true};
 $('libSv').onclick=()=>{if(!S.chain.length)return;const d=new Date(),name=S.chain.filter(c=>!c.e).slice(0,3).map(chName).join(' · ')+' · '+d.getDate()+'/'+(d.getMonth()+1)+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
  S.lib.ch.unshift({name,chain:S.chain.map(cp),key:S.key});save();libTab='ch';drawLib();say('Catena salvata')};
@@ -505,13 +515,22 @@ $('muteC').onclick=()=>{S.mute.c=!S.mute.c;save();recalc();render()};$('muteM').
 function drawPrio(){chipRow('prio',[['IL MIO','m'],['LA CATENA','c']],S.prio,v=>S.prio=v)}
 $('outT').onclick=()=>{if(playing)stop();S.out='tel';save();render();say('Suona nel telefono')};
 $('outM').onclick=async()=>{if(playing)stop();await midiInit();S.out='mac';save();render();$('midiS').hidden=false};
-$('pC').onchange=()=>{S.midi.pc=$('pC').value;save()};$('pM').onchange=()=>{S.midi.pm=$('pM').value;save()};
-$('cC').onchange=()=>{S.midi.cc=+$('cC').value;save()};$('cM').onchange=()=>{S.midi.cm=+$('cM').value;save()};
-$('mTest').onclick=()=>{audio();midiNote('c',60,ac.currentTime+.02,.4,.8);midiNote('m',67,ac.currentTime+.5,.4,.8)};$('mOk').onclick=()=>{$('midiS').hidden=true};
+$('pTk').onchange=()=>{S.port.takt=$('pTk').value;save()};$('pTn').onchange=()=>{S.port.tone=$('pTn').value;save()};
+$('mTest').onclick=()=>{audio();midiNote('r',60,ac.currentTime+.02,.4,.8);midiNote('c',64,ac.currentTime+.5,.4,.8);midiNote('m',67,ac.currentTime+1,.4,.8)};$('mOk').onclick=()=>{$('midiS').hidden=true};
 $('bm').onclick=()=>{S.bpm=Math.max(40,S.bpm-2);save();render()};$('bp').onclick=()=>{S.bpm=Math.min(240,S.bpm+2);save();render()};
+const DN={r:'LA RUOTA',c:'LA CATENA',m:'IL MIO'};let dL='r';
+function dstLab(d){return (d.mc==='takt'?'TAKT':'TONE')+' T'+d.tr}
+function drawDst(){document.querySelectorAll('.dst').forEach(b=>{const d=S.dest[b.dataset.l];b.textContent=dstLab(d);b.style.setProperty('--c',d.mc==='takt'?'var(--takt)':'var(--tone)');b.classList.toggle('off',S.out!=='mac');b.title=S.out==='mac'?'':'Vale quando suona su MACCHINE'});
+ if($('dstS').hidden)return;const d=S.dest[dL];$('dstT').textContent=DN[dL]+' SUONA SU';$('dTk').className=d.mc==='takt'?'on':'ln';$('dTn').className=d.mc==='tone'?'on':'ln';
+ $('dTr').innerHTML=Array.from({length:16},(_,i)=>`<button class="${d.tr===i+1?'on':'ln'}" data-i="${i+1}">T${i+1}</button>`).join('');
+ $('dTr').querySelectorAll('button').forEach(b=>b.onclick=()=>{d.tr=+b.dataset.i;save();drawDst()});
+ $('dstN').textContent=(d.mc==='takt'&&dL!=='m'?'Attenzione: sul Digitakt un accordo su una traccia può suonare una nota sola. ':'')+(S.out==='mac'?'':'Ora suona nel telefono: premi MACCHINE per sentirlo sulla traccia.')}
+document.querySelectorAll('.dst').forEach(b=>b.onclick=async()=>{dL=b.dataset.l;$('dstS').hidden=false;drawDst()});
+$('dTk').onclick=()=>{S.dest[dL].mc='takt';save();drawDst()};$('dTn').onclick=()=>{S.dest[dL].mc='tone';save();drawDst()};
+$('dstX').onclick=()=>{$('dstS').hidden=true;if(playing&&S.out==='mac')midiPanic()};
 function render(){$('bpm').textContent=S.bpm;$('key').value=S.key.pc+':'+S.key.m;$('outT').className=S.out==='tel'?'on':'ln';$('outM').className=S.out==='mac'?'on':'ln';
  $('sndC').value=S.snd.c;$('sndM').value=S.snd.m;$('sndC').disabled=$('sndM').disabled=S.out==='mac';
- $('muteC').className=S.mute.c?'on':'ln';$('muteM').className=S.mute.m?'on':'ln';$('cC').value=S.midi.cc;$('cM').value=S.midi.cm;
+ $('muteC').className=S.mute.c?'on':'ln';$('muteM').className=S.mute.m?'on':'ln';drawDst();
  drawWheel();drawK();drawSug();drawRecent();drawChain();drawArp();drawNL();drawPrio();drawDrums();hist();drawRolls();if(!$('ed').hidden)drawEd();if(!$('lib').hidden)drawLib()}
 recalc();render();requestAnimationFrame(ui);$('mineScr').scrollTop=(HI-67)*RH;paintLit();
 say('Scegli un accordo sulla ruota, AGGIUNGI, poi scrivi la tua melodia in IL MIO.');
