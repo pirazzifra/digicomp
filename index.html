@@ -58,6 +58,7 @@ canvas{display:block}
 .dst{min-height:34px;padding:0 8px;font-size:10px;background:#000;border:2px solid var(--c,#555);color:var(--c,#fff)}
 .dst.off{opacity:.45}
 #dTr button{min-height:40px;padding:0}
+#ver.new{background:var(--lime);color:#000;border-color:var(--lime)}
 #msg{color:var(--mu);min-height:20px}
 #hint{color:#8a8a8a;font-size:16px;text-align:center;border:1px dashed #444;padding:6px}
 /* tastiera a scorrimento: 81 tasti, Do1 - La7 */
@@ -122,7 +123,7 @@ canvas{display:block}
 <body>
 <div id="app">
  <div id="bar">
-  <h1>DIGI COMP</h1>
+  <h1>DIGI COMP</h1><button id="ver" class="ln" style="min-height:28px;padding:0 6px;font-size:9px;border-width:1px"></button>
   <button id="play" class="on" aria-label="Play">&#9654;</button>
   <button id="bm" aria-label="BPM meno">&#8722;</button><span id="bpm">110</span><button id="bp" aria-label="BPM più">+</button>
   <span class="sp"></span>
@@ -221,6 +222,7 @@ canvas{display:block}
 <script>
 {
 const $=id=>document.getElementById(id);
+const VER='v3';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const IT=['Do','Do♯','Re','Mi♭','Mi','Fa','Fa♯','Sol','La♭','La','Si♭','Si'];
 const LH=[25,62,98,145,195,255,305],LET=[0,0,1,2,2,3,3,4,5,5,6,6];
@@ -642,6 +644,17 @@ function render(){paintBpm();$('key').value=S.key.pc+':'+S.key.m;$('outT').class
  $('sndC').value=S.snd.c;$('sndM').value=S.snd.m;$('sndC').disabled=$('sndM').disabled=S.out==='mac';
  $('muteC').className=S.mute.c?'on':'ln';$('muteM').className=S.mute.m?'on':'ln';drawDst();
  drawWheel();drawK();drawSug();drawRecent();drawChain();drawArp();drawNL();drawPrio();drawDrums();hist();drawRolls();if(!$('ed').hidden)drawEd();if(!$('lib').hidden)drawLib()}
+/* ---------- aggiornamenti: come DigiPhone, l'app installata controlla da sola se online c'è una versione nuova ---------- */
+let NEWV=null;
+function verUI(){const e=$('ver');e.textContent=NEWV?'NUOVA '+NEWV+' · AGGIORNA':VER;e.className=NEWV?'new':'ln'}
+async function verCheck(loud){try{const r=await fetch('index.html?c='+Date.now(),{cache:'no-store'});const t=await r.text(),m=t.match(/const VER='(v\d+)'/);
+ NEWV=m&&m[1]!==VER?m[1]:null;verUI();if(loud&&!NEWV)say(VER+' · è già l\'ultima versione')}catch(e){if(loud)say('Niente rete: non posso controllare gli aggiornamenti')}}
+async function verUpdate(){if(playing)stop();say('Aggiorno…');try{await fetch('index.html',{cache:'reload'});await fetch('digicomp.webmanifest',{cache:'reload'})}catch(e){}location.replace('./?v='+NEWV+'&t='+Date.now())}
+$('ver').onclick=()=>{if(NEWV)verUpdate();else verCheck(true)};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)verCheck()});
+/* all'apertura si aggiorna da sola, una volta, mai mentre suona */
+async function verBoot(){await verCheck();if(!NEWV||playing)return;try{if(sessionStorage.getItem('dc.upd')===NEWV)return;sessionStorage.setItem('dc.upd',NEWV)}catch(e){return}verUpdate()}
+verUI();if(location.protocol.startsWith('http'))verBoot();
 recalc();render();requestAnimationFrame(ui);setInterval(status,300);status();if(S.midiOk&&S.out!=='mac')midiInit();$('mineScr').scrollTop=(HI-67)*RH;paintLit();
 say('Scegli un accordo sulla ruota, AGGIUNGI, poi scrivi la tua melodia in IL MIO.');
 if(S.out==='mac')midiInit();
