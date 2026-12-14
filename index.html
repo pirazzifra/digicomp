@@ -73,6 +73,11 @@ canvas{display:block}
 .kin .b{position:absolute;top:0;background:#111;border:1px solid #000;padding:0;min-height:0;touch-action:pan-x}
 .kin .lit{box-shadow:inset 0 0 0 3px #fff}
 .kin .lm{box-shadow:inset 0 -8px 0 #c06cff}
+/* come la Ruota: mentre suona, note dell'accordo chiare, le altre scure */
+.kin.dim .w{background:#4b4f57;color:#8a8f98}.kin.dim .b{background:#0a0b0d}
+.kin.dim .w.ac{background:#eef0f4;color:#000}.kin.dim .b.ac{background:#8d939e;border-color:#c8ccd3}
+.kin .w.mi,.kin .b.mi{background:#c06cff!important}
+.kbw.full .mm{display:none}.kbw.full .kbs{overflow:hidden;touch-action:none}
 /* dock in basso */
 #dock{position:fixed;left:0;right:0;bottom:0;z-index:15;background:#000;border-top:3px solid #333;padding:6px max(10px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));display:grid;gap:4px}
 #now{display:flex;justify-content:space-between;gap:8px;font-size:17px;white-space:nowrap;overflow:hidden}
@@ -222,7 +227,7 @@ canvas{display:block}
 <script>
 {
 const $=id=>document.getElementById(id);
-const VER='v3';
+const VER='v4';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const IT=['Do','Do♯','Re','Mi♭','Mi','Fa','Fa♯','Sol','La♭','La','Si♭','Si'];
 const LH=[25,62,98,145,195,255,305],LET=[0,0,1,2,2,3,3,4,5,5,6,6];
@@ -457,16 +462,18 @@ function drawChain(){$('chain').innerHTML=S.chain.map((c,i)=>`<button class="ch$
 function markChain(pos){let k=-1;if(pos>=0)segs.forEach((s,i)=>{if(pos>=s.a&&pos<s.a+s.l)k=i});$('chain').querySelectorAll('.ch').forEach((b,i)=>b.classList.toggle('now',i===k))}
 /* ---------- tastiere a scorrimento: 81 tasti, Do1 (24) - La7 (104) ---------- */
 const KLO=24,KHI=105,WH=[0,2,4,5,7,9,11];
-function makeKB(box,{h=70,onDown,onUp,vis=2}){
- const whites=[];for(let m=KLO;m<KHI;m++)if(WH.includes(m%12))whites.push(m);
+function makeKB(box,{h=70,onDown,onUp,vis=2,full88=false}){
+ const FULL=full88?matchMedia('(min-width:1000px)'):null;let lo=KLO,hi=KHI,whites=[];
+ function range(){const f=!!(FULL&&FULL.matches);box.classList.toggle('full',f);lo=f?21:KLO;hi=f?109:KHI;whites=[];for(let m=lo;m<hi;m++)if(WH.includes(m%12))whites.push(m)}
+ range();
  box.innerHTML=`<div class="mm">${Array.from({length:KHI-KLO},(_,i)=>`<i class="${WH.includes((i+KLO)%12)?'':'k'}" data-m="${i+KLO}"></i>`).join('')}<div class="win"></div></div><div class="kbs"><div class="kin"></div></div>`;
  const mm=box.querySelector('.mm'),win=box.querySelector('.win'),sc=box.querySelector('.kbs'),kin=box.querySelector('.kin'),K={};
  let ww=0;
- function layout(){const W=sc.clientWidth||300;ww=W/(7*vis);kin.style.width=whites.length*ww+'px';kin.style.height=h+'px';let x='';
-  whites.forEach((m,i)=>{x+=`<button class="w" data-m="${m}" style="width:${ww}px;height:${h}px">${m%12===0?'Do'+(m/12-1):''}</button>`});
-  for(let m=KLO;m<KHI;m++)if(!WH.includes(m%12)){const i=whites.indexOf(m-1);x+=`<button class="b" data-m="${m}" aria-label="${nm(m)}" style="left:${(i+1)*ww-ww*.3}px;width:${ww*.6}px;height:${h*.6}px"></button>`}
+ function layout(){range();const W=sc.clientWidth||300;ww=box.classList.contains('full')?W/whites.length:W/(7*vis);for(const k in K)delete K[k];kin.style.width=whites.length*ww+'px';kin.style.height=h+'px';let x='';
+  whites.forEach((m,i)=>{x+=`<button class="w" data-m="${m}" style="width:${ww}px;height:${h}px">${m%12===0&&ww>=14?'Do'+(m/12-1):''}</button>`});
+  for(let m=lo;m<hi;m++)if(!WH.includes(m%12)){const i=whites.indexOf(m-1);x+=`<button class="b" data-m="${m}" aria-label="${nm(m)}" style="left:${(i+1)*ww-ww*.3}px;width:${ww*.6}px;height:${h*.6}px"></button>`}
   kin.innerHTML=x;kin.querySelectorAll('button').forEach(b=>K[+b.dataset.m]=b);
-  if(box._m==null)box._m=60;goTo(box._m,true);paint()}
+  if(box._m==null)box._m=60;if(!box.classList.contains('full'))goTo(box._m,true);paint()}
  function goTo(m,now){const i=whites.indexOf(m);if(i>=0)sc.scrollLeft=i*ww}
  function syncWin(){const tot=whites.length*ww||1,l=sc.scrollLeft/tot,w=sc.clientWidth/tot;
   const lo=KLO+Math.round(l*whites.length*12/7),span=(KHI-KLO);win.style.left=(sc.scrollLeft/tot*100)+'%';win.style.width=Math.min(100,w*100)+'%'}
@@ -477,19 +484,24 @@ function makeKB(box,{h=70,onDown,onUp,vis=2}){
  kin.addEventListener('pointerdown',e=>{const b=e.target.closest('button');if(!b)return;const m=+b.dataset.m;held.set(e.pointerId,m);onDown&&onDown(m)});
  const up=e=>{if(!held.has(e.pointerId))return;const m=held.get(e.pointerId);held.delete(e.pointerId);onUp&&onUp(m,e.type==='pointercancel')};
  kin.addEventListener('pointerup',up);kin.addEventListener('pointercancel',up);kin.addEventListener('pointerleave',up);
+ document.addEventListener('pointerup',up,true);document.addEventListener('pointercancel',up,true);
+ const all=()=>{[...held.keys()].forEach(id=>up({pointerId:id,type:'pointercancel'}))};window.addEventListener('blur',all);document.addEventListener('visibilitychange',()=>{if(document.hidden)all()});
  let marks={};
- function paint(m2){if(m2)marks=m2;for(const m in K){const b=K[m],x=marks[m];b.style.background=x?col(m%12):'';b.classList.toggle('lm',x==='m');b.classList.toggle('lit',x==='c'||x==='cm')}
-  mm.querySelectorAll('i').forEach(i=>{const x=marks[i.dataset.m];i.style.background=x?col(i.dataset.m%12):''});syncWin()}
- new ResizeObserver(layout).observe(sc);
+ function paint(m2){if(m2)marks=m2;const any=Object.keys(marks).length>0;kin.classList.toggle('dim',any&&!box._noDim);
+  for(const m in K){const b=K[m],x=marks[m]||'';b.style.background=x.includes('s')?col(m%12):'';b.classList.toggle('ac',/[as]/.test(x));b.classList.toggle('mi',x.includes('m')&&!x.includes('s'));b.classList.toggle('lm',x.includes('m')&&x.includes('s'));b.classList.toggle('lit',x.includes('c'))}
+  mm.querySelectorAll('i').forEach(i=>{const x=marks[i.dataset.m];i.style.background=x?(x.includes('m')&&!x.includes('s')?'#c06cff':col(i.dataset.m%12)):''});syncWin()}
+ new ResizeObserver(layout).observe(sc);if(FULL)FULL.addEventListener('change',layout);
  return {paint,goTo,box}}
 /* tastiera in basso: suona, e mostra cosa suona adesso */
 const held={};
-const kbDock=makeKB($('kbDock'),{h:70,onDown:m=>{audio();ac.resume();const t=ac.currentTime+.01;lit('m',[m],t,30);if(S.out==='mac'){const x=mOut('m');if(x){x[0].send([0x90|x[1],m,100]);held[m]={midi:x}}}else{cutAll(t);held[m]={v:synth(SOUNDS[S.snd.m],m,t,30,.9)}}},
- onUp:m=>{const h=held[m];if(!h)return;delete held[m];LIT=LIT.filter(x=>!(x.layer==='m'&&x.t1-x.t0===30&&x.ms[0]===m));if(h.v)h.v.stop(ac.currentTime);if(h.midi)h.midi[0].send([0x80|h.midi[1],m,0])}});
+function kbOff(m){const h=held[m];if(!h)return;delete held[m];LIT=LIT.filter(x=>x!==h.L);if(h.v)h.v.stop(ac.currentTime);if(h.midi)try{h.midi[0].send([0x80|h.midi[1],m,0])}catch(e){}}
+const kbDock=makeKB($('kbDock'),{h:70,full88:true,onDown:m=>{audio();ac.resume();kbOff(m);const t=ac.currentTime+.01;lit('m',[m],t,30);const L=LIT[LIT.length-1];if(S.out==='mac'){const x=mOut('m');if(x){try{x[0].send([0x90|x[1],m,100])}catch(e){}held[m]={midi:x,L}}else held[m]={L}}else{cutAll(t);held[m]={v:synth(SOUNDS[S.snd.m],m,t,30,.9),L}}},
+ onUp:kbOff});
 let litSig='';
 function paintLit(){const now=ac?ac.currentTime:0,mk={},cN=new Set(),mN=new Set();LIT.forEach(x=>{if(now>=x.t0&&now<x.t1)x.ms.forEach(m=>{if(x.layer==='m')mN.add(m);else cN.add(m)})});
- cN.forEach(m=>mk[m]='c');mN.forEach(m=>mk[m]=mk[m]?'cm':'m');const sig=JSON.stringify(mk);if(sig===litSig)return;litSig=sig;kbDock.paint(mk);
  const seg=playing&&curPos>=0?segs.find(s=>curPos>=s.a&&curPos<s.a+s.l):null;
+ if(cN.size){const ac0=seg&&!seg.c.e?chNotes(seg.c):[];const oc=S.arp.on?S.arp.o:1;ac0.forEach(n=>{for(let o=0;o<oc;o++)mk[n+12*o]='a'});cN.forEach(m=>mk[m]=S.arp.on?'s':'a')}
+ mN.forEach(m=>mk[m]=(mk[m]==='s'?'sm':'m'));const sig=JSON.stringify(mk);if(sig===litSig)return;litSig=sig;kbDock.paint(mk);
  $('nowC').innerHTML=cN.size?`<b style="color:${col([...cN][0]%12)}">&#9632;</b> catena: ${seg?esc(chName(seg.c))+' &#183; ':''}${[...cN].sort((a,b)=>a-b).map(nm).join(' ')}`:'<span style="color:#555">&#9632;</span> catena: —';
  $('nowM').innerHTML=mN.size?`<b style="color:#c06cff">&#9632;</b> il mio: ${[...mN].map(nm).join(' ')}`:'<span style="color:#555">&#9632;</span> il mio: —'}
 /* ---------- modifica accordo ---------- */
@@ -498,7 +510,7 @@ const kbEd=makeKB($('kbEd'),{h:96,onDown:m=>{edit(()=>{const cc=S.chain[ei];let 
 function openEd(i){ei=i;sel=i;$('ed').hidden=false;const ns=chNotes(S.chain[i]);kbEd.box._m=ns.length?Math.floor(ns[0]/12)*12:60;kbEd.goTo(kbEd.box._m);drawEd();drawChain();$('dock').style.display='none'}
 function closeEd(){$('ed').hidden=true;$('dock').style.display=''}
 function drawEd(){const c=S.chain[ei];if(!c){closeEd();return}$('edT').textContent=c.e?'POSTO VUOTO':chName(c).toUpperCase();
- const mk={};chNotes(c).forEach(m=>mk[m]='c');kbEd.paint(mk);
+ const mk={};chNotes(c).forEach(m=>mk[m]='a');kbEd.paint(mk);
  $('edKN').textContent=c.e?0:(c.n?c.n.length:kOf(c));$('edKL').textContent=c.n?'note scelte a mano':KW[kOf(c)]||'';
  $('edTy').innerHTML=Object.keys(TY).map(t=>`<button class="${!c.e&&!c.n&&!c.k&&c.t===t?'on':''}" data-t="${t}">${IT[c.r]}${TY[t].s||' magg.'}</button>`).join('');
  $('edTy').querySelectorAll('button').forEach(b=>b.onclick=()=>{edit(()=>{const cc=S.chain[ei];cc.t=b.dataset.t;cc.e=0;delete cc.n;delete cc.k},'Tipo cambiato');preview(S.chain[ei],edMode);drawEd()});
