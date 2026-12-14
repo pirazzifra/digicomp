@@ -1,0 +1,33 @@
+{
+  "name": "digi-comp",
+  "productName": "Digi Comp",
+  "version": "1.0.0",
+  "description": "Digi Comp: composizione per Digitakt e Digitone",
+  "main": "main.js",
+  "author": "Francesco Pirazzi",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "prepare-www": "node scripts/prepare.js",
+    "start": "npm run prepare-www && electron .",
+    "dist": "npm run prepare-www && electron-builder --mac dir --arm64"
+  },
+  "devDependencies": {
+    "@fontsource/silkscreen": "^5.1.0",
+    "@fontsource/vt323": "^5.1.0",
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.francescopirazzi.digicomp",
+    "productName": "Digi Comp",
+    "directories": { "output": "dist" },
+    "files": ["main.js", "www/**/*", "package.json"],
+    "afterPack": "scripts/afterpack.js",
+    "mac": {
+      "icon": "build/icon.png",
+      "category": "public.app-category.music",
+      "identity": null
+    }
+  }
+}
